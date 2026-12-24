@@ -5,25 +5,49 @@ pub mod RoseTree {
         case RoseTree(a, List[RoseTree[a]])
     }
 
-    def kMapList(f: a -> b \ ef, list: List[RoseTree[a]], k: List[RoseTree[b]] -> c \ ef): c \ ef = {
-        match list {
-            case Nil          => k(Nil)
-            case head :: tail => kMapTree(f, head, newHead -> kMapList(f, tail, newTail -> k(newHead :: newTail)))
-        }
-    }
-
-    def kMapTree(f: a -> b \ ef, x: RoseTree[a], k: RoseTree[b] -> c \ ef): c \ ef = {
-        let RoseTree(root, children) = x;
-        kMapList(f, children, mappedChildren -> k(RoseTree(f(root), mappedChildren)))
-    }
-
     instance Functor[RoseTree] {
-        pub def map(f: a -> b \ ef, x: RoseTree[a]): RoseTree[b] \ ef = RoseTree.kMapTree(f, x, y -> y)
+        pub def map(
+            f: a -> b \ ef,
+            x: RoseTree[a]
+        ): RoseTree[b] \ ef = RoseTree.kMapTree(f, x, y -> y)
     }
 
     instance Foldable[RoseTree] {
-        pub def foldLeft(f: b -> (a -> b \ ef), s: b, t: RoseTree[a]): b \ ef = List.foldLeft(f, s, flattenBreadthFirst(t))
-        pub def foldRight(f: a -> (b -> b \ ef), s: b, t: RoseTree[a]): b \ ef = List.foldRight(f, s, flattenBreadthFirst(t))
+        pub def foldLeft(
+            f: b -> (a -> b \ ef),
+            s: b,
+            t: RoseTree[a]
+        ): b \ ef = List.foldLeft(f, s, flattenBreadthFirst(t))
+
+        pub def foldRight(
+            f: a -> (b -> b \ ef),
+            s: b,
+            t: RoseTree[a]
+        ): b \ ef = List.foldRight(f, s, flattenBreadthFirst(t))
+    }
+
+    def kMapList(
+        f: a -> b \ ef,
+        list: List[RoseTree[a]],
+        k: List[RoseTree[b]] -> c \ ef
+    ): c \ ef = {
+        match list {
+            case Nil => k(Nil)
+            case head :: tail => kMapTree(
+                f,
+                head,
+                newHead -> kMapList(f, tail, newTail -> k(newHead :: newTail))
+            )
+        }
+    }
+
+    def kMapTree(
+        f: a -> b \ ef,
+        x: RoseTree[a],
+        k: RoseTree[b] -> c \ ef
+    ): c \ ef = {
+        let RoseTree(root, children) = x;
+        kMapList(f, children, mappedChildren -> k(RoseTree(f(root), mappedChildren)))
     }
 
 /*
@@ -68,4 +92,47 @@ pub mod RoseTree {
             List.reverse(recursive(Nil))
         }
     }
+
+    def subtreesList(
+        trees: List[RoseTree[a]],
+        acc: List[RoseTree[a]]
+    ): List[RoseTree[a]] = {
+        match trees {
+            case Nil          => Nil
+            case head :: tail => subtreesList(tail, RoseTree.subtreesTree(head, acc))
+        }
+    }
+
+    def subtreesTree(tree: RoseTree[a], acc: List[RoseTree[a]]): List[RoseTree[a]] = {
+        let RoseTree(_, children) = tree;
+        RoseTree.subtreesList(children, tree :: acc)
+    }
+
+    def kSubtreesList(
+        trees: List[RoseTree[a]],
+        acc: List[RoseTree[a]],
+        k: List[RoseTree[a]] -> r
+    ): r = {
+        match trees {
+            case Nil => k(acc)
+            case head :: tail => RoseTree.kSubtreesTree(
+                head,
+                acc,
+                treeResult ->
+                    kSubtreesList(tail, treeResult, k)
+            )
+        }
+    }
+
+    def kSubtreesTree(
+        tree: RoseTree[a],
+        acc: List[RoseTree[a]],
+        k: (List[RoseTree[a]]) -> r
+    ): r = {
+        let RoseTree(_, children) = tree;
+        RoseTree.kSubtreesList(children, tree :: acc, k)
+    }
+
+    pub def subtrees(tree: RoseTree[a]): List[RoseTree[a]] =
+        RoseTree.kSubtreesTree(tree, Nil, x -> List.reverse(x))
 }
