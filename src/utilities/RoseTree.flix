@@ -1,10 +1,24 @@
 pub mod RoseTree {
-    pub enum RoseTree[a] {
-        case Tree(a, List[RoseTree[a]])
+    use RoseTree.kMapTree
+    use RoseTree.kMapList
+    pub enum RoseTree[a] with Eq, Order, ToString {
+        case RoseTree(a, List[RoseTree[a]])
+    }
+
+    def kMapList(f: a -> b \ ef, list: List[RoseTree[a]], k: List[RoseTree[b]] -> c \ ef): c \ ef = {
+        match list {
+            case Nil          => k(Nil)
+            case head :: tail => kMapTree(f, head, newHead -> kMapList(f, tail, newTail -> k(newHead :: newTail)))
+        }
+    }
+
+    def kMapTree(f: a -> b \ ef, x: RoseTree[a], k: RoseTree[b] -> c \ ef): c \ ef = {
+        let RoseTree(root, children) = x;
+        kMapList(f, children, mappedChildren -> k(RoseTree(f(root), mappedChildren)))
     }
 
     instance Functor[RoseTree] {
-        pub def map(f: a -> b \ ef, x: RoseTree[a]): RoseTree[b] \ ef = RoseTree.map(f, x)
+        pub def map(f: a -> b \ ef, x: RoseTree[a]): RoseTree[b] \ ef = RoseTree.kMapTree(f, x, y -> y)
     }
 
     instance Foldable[RoseTree] {
@@ -12,15 +26,29 @@ pub mod RoseTree {
         pub def foldRight(f: a -> (b -> b \ ef), s: b, t: RoseTree[a]): b \ ef = List.foldRight(f, s, flattenBreadthFirst(t))
     }
 
-    ///
-    /// TODO: Not stack safe
-    ///
-    pub def map(f: a -> b \ ef, x: RoseTree[a]): RoseTree[b] \ ef = {
-        let Tree(root, children) = x;
-        Tree(f(root), List.map(RoseTree.map(f), children))
+/*
+    pub def recurMapList(f: a -> b, list: List[RoseTree[a]]): List[RoseTree[b]] = {
+        match list {
+            case Nil => Nil
+            case head :: tail => recurMapTree(f, head) :: recurMapList(f, tail)
+        }
     }
 
-    def flattenBreadthFirst(x: RoseTree[a]): List[a] = {
+    pub def recurMapTree(f: a -> b, x: RoseTree[a]): RoseTree[b] = {
+            let RoseTree(root, children) = x;
+            RoseTree(f(root), recurMapList(f, children))
+    }
+    */
+
+    ///
+    /// Not stack safe
+    ///
+    def _mapUnsafe(f: a -> b \ ef, x: RoseTree[a]): RoseTree[b] \ ef = {
+        let RoseTree(root, children) = x;
+        RoseTree(f(root), List.map(RoseTree._mapUnsafe(f), children))
+    }
+
+    pub def flattenBreadthFirst(x: RoseTree[a]): List[a] = {
         region rc {
             let queue = MutDeque.empty(rc);
 
@@ -28,7 +56,7 @@ pub mod RoseTree {
                 let head = MutDeque.popFront(queue);
                 match head {
                     case Some(current) => {
-                        let Tree(root, children) = current;
+                        let RoseTree(root, children) = current;
                         MutDeque.pushBackAll(children, queue);
                         recursive(root :: result)
                     }
@@ -37,7 +65,7 @@ pub mod RoseTree {
             };
 
             MutDeque.pushFront(x, queue);
-            recursive(Nil)
+            List.reverse(recursive(Nil))
         }
     }
 }
