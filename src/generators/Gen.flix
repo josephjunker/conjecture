@@ -2,6 +2,7 @@ pub mod Gen {
     use Math.Random
     pub eff Gen {
         def getBool(): Bool
+        def getCustomBool(args: {shrinkingTowards = Bool}): Bool
 
         ///
         /// Do not call this; everything will break
@@ -23,6 +24,17 @@ pub mod Gen {
                 let atom = AtomSource.getAtom();
                 Ref.put(AtomRecorder.push(Ref.get(recorder), atom), recorder);
                 let result = BoolGen.produce(BoolGen.basic(), atom);
+                resume(result)
+            }
+            def getCustomBool(opts, resume) = {
+                let atom = AtomSource.getAtom();
+                Ref.put(AtomRecorder.push(Ref.get(recorder), atom), recorder);
+                let result = BoolGen.produce(
+                    BoolGen({
+                        shrinkingTowards = opts#shrinkingTowards
+                    }),
+                    atom
+                );
                 resume(result)
             }
             def ascend(resume) = {
