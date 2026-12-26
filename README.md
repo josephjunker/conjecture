@@ -1,4 +1,3 @@
 # conjecture
 
-Enter some useful information.
-
+A WIP attempt at a property-based testing library for the Flix programming language.
