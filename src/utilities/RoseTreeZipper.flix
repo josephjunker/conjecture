@@ -23,6 +23,11 @@ pub mod RoseTreeZipper {
         x
     }
 
+    pub def children(zipper: RoseTreeZipper[a]): List[RoseTree[a]] = {
+        let RoseTreeZipper(_, _, RoseTree(_, children), _) = zipper;
+        children
+    }
+
     pub def right(zipper: RoseTreeZipper[a]): Option[RoseTreeZipper[a]] = {
         let RoseTreeZipper(parents, leftSiblings, focus, rightSiblings) = zipper;
         match rightSiblings {

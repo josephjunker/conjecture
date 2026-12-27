@@ -17,6 +17,11 @@ pub mod ListZipper {
         }
     }
 
+    pub def get(zipper: ListZipper[a]): a = {
+        let Zipper(_, value, _) = zipper;
+        value
+    }
+
     pub def left(zipper: ListZipper[a]): Option[ListZipper[a]] = {
         match zipper {
             case Zipper(head :: tail, focus, right) => Some(Zipper(tail, head, focus :: right))

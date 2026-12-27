@@ -26,6 +26,16 @@ pub mod RoseTree {
         ): b \ ef = List.foldRight(f, s, flattenBreadthFirst(t))
     }
 
+    pub def root(tree: RoseTree[a]): a = {
+        let RoseTree(root, _) = tree;
+        root
+    }
+
+    pub def children(tree: RoseTree[a]): List[RoseTree[a]] = {
+        let RoseTree(_, children) = tree;
+        children
+    }
+
     def kMapList(
         f: a -> b \ ef,
         list: List[RoseTree[a]],
