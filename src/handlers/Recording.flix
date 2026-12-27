@@ -25,6 +25,15 @@ pub mod Recording {
                 let result = mapAtom(recorder, IntGen64.produce(gen));
                 resume(result)
             }
+            def getFloat64(resume) = {
+                let result = mapAtom2(recorder, FloatGen64.produce(FloatGen64.basic()));
+                resume(result)
+            }
+            def getFloat64With(fn, resume) = {
+                let gen = fn(FloatGen64.basic());
+                let result = mapAtom2(recorder, FloatGen64.produce(gen));
+                resume(result)
+            }
             def z_do_not_use_ascend(resume) = {
                 Ref.put(Recorder.ascend(Ref.get(recorder)), recorder);
                 resume()
@@ -37,9 +46,25 @@ pub mod Recording {
         Recorder.toTree(Ref.get(recorder))
     }
 
-    def mapAtom(recorder: Ref[Recorder[DrawAtom], rc], fn: DrawAtom -> a): a \ { Read[rc], Write[rc], Random } = {
+    def mapAtom(
+        recorder: Ref[Recorder[DrawAtom], rc],
+        fn: DrawAtom -> a
+    ): a \ { Read[rc], Write[rc], Random } = {
         let atom = AtomSource.getAtom();
         Ref.put(Recorder.push(Ref.get(recorder), atom), recorder);
         fn(atom)
+    }
+
+    def mapAtom2(
+        recorder: Ref[Recorder[DrawAtom], rc],
+        fn: DrawAtom -> DrawAtom -> a
+    ): a \ { Read[rc], Write[rc], Random } = {
+        let atom1 = AtomSource.getAtom();
+        let atom2 = AtomSource.getAtom();
+        Ref.put(
+            Recorder.push(Recorder.push(Ref.get(recorder), atom1), atom2),
+            recorder
+        );
+        fn(atom1, atom2)
     }
 }

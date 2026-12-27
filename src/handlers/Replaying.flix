@@ -64,6 +64,16 @@ pub mod Replaying {
                 let result = IntGen64.produce(gen, nextAtom());
                 resume(result)
             }
+            def getFloat64(resume) = {
+                let gen = FloatGen64.basic();
+                let result = FloatGen64.produce(gen, nextAtom(), nextAtom());
+                resume(result)
+            }
+            def getFloat64With(fn, resume) = {
+                let gen = fn(FloatGen64.basic());
+                let result = FloatGen64.produce(gen, nextAtom(), nextAtom());
+                resume(result)
+            }
             def z_do_not_use_ascend(resume) = {
                 let zipper = Ref.get(historyZipper);
                 Ref.put(Recorder.ascend(Ref.get(recorder)), recorder);
