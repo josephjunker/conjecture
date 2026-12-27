@@ -1,6 +1,5 @@
 pub mod DrawAtom {
     pub enum DrawAtom with Eq, Order, ToString {
-        case Root,
         case Trivial1,
         case Trivial2,
         case Regular(Int64, Sign, Simplify),

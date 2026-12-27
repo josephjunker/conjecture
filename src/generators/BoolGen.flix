@@ -2,6 +2,7 @@ pub mod BoolGen {
     use DrawAtom.Regular
     use DrawAtom.Trivial2
     use DrawAtom.Trivial1
+    use DrawAtom.Edge
     pub enum BoolGen({
         shrinkingTowards = Bool
     })
@@ -23,7 +24,7 @@ pub mod BoolGen {
             case Trivial2 => shrinkingTowards
             case Regular(magnitude, _, _) =>
                 if (magnitude > cutoff()) not shrinkingTowards else shrinkingTowards
-            case _ => not shrinkingTowards
+            case Edge(_, _) => not shrinkingTowards
         }
     }
 }

@@ -1,7 +1,6 @@
 pub mod IntGen64 {
-    use Foldable.maximum
     use DrawAtom.Sign.Positive
-    use DrawAtom.{Trivial1, Trivial2, Regular, Edge, Root}
+    use DrawAtom.{Trivial1, Trivial2, Regular, Edge}
     pub enum IntGen64({
         min              = Int64,
         max              = Int64,
@@ -63,7 +62,6 @@ pub mod IntGen64 {
                     else
                         min
                 }
-                case Root => shrinkingTowards
             }
         )
     }
