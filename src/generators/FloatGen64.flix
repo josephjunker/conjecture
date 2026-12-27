@@ -1,7 +1,6 @@
 pub mod FloatGen64 {
     use Fs.Size
     use FloatGen64.allowInfinity
-    use BoolGen.shrinkTowards
     use Chain.One
     use DrawAtom.{Trivial1, Trivial2, Regular, Edge, Sign, Simplify}
     use DrawAtom.Sign.Positive

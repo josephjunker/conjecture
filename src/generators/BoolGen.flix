@@ -13,7 +13,7 @@ pub mod BoolGen {
         shrinkingTowards = false
     })
 
-    pub def shrinkTowards(towards: Bool, _: BoolGen): BoolGen = {
+    pub def approaching(towards: Bool, _: BoolGen): BoolGen = {
         BoolGen({shrinkingTowards = towards})
     }
 
