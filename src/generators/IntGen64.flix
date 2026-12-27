@@ -15,17 +15,17 @@ pub mod IntGen64 {
         })
     }
 
-    pub def withMin(min: Int64, gen: IntGen64): IntGen64 = {
+    pub def min(min: Int64, gen: IntGen64): IntGen64 = {
         let IntGen64(opts) = gen;
         IntGen64({min = min | opts})
     }
 
-    pub def withMax(max: Int64, gen: IntGen64): IntGen64 = {
+    pub def max(max: Int64, gen: IntGen64): IntGen64 = {
         let IntGen64(opts) = gen;
         IntGen64({max = max | opts})
     }
 
-    pub def shrinkTowards(target: Int64, gen: IntGen64): IntGen64 = {
+    pub def approaching(target: Int64, gen: IntGen64): IntGen64 = {
         let IntGen64(opts) = gen;
         IntGen64({shrinkingTowards = target | opts})
     }

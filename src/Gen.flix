@@ -2,7 +2,9 @@ pub mod Gen {
     use Math.Random
     pub eff Gen {
         def getBool(): Bool
-        def getCustomBool(args: {shrinkingTowards = Bool}): Bool
+        def getBoolWith(f: BoolGen -> BoolGen): Bool
+        def getInt64(): Int64
+        def getInt64With(f: IntGen64 -> IntGen64): Int64
 
         ///
         /// Do not call this; everything will break
@@ -14,6 +16,13 @@ pub mod Gen {
         ///
         def descend(): Unit
     }
+
+    def mapAtom(recorder: Ref[AtomRecorder, rc], fn: DrawAtom -> a): a \ { Read[rc], Write[rc], Random } = {
+        let atom = AtomSource.getAtom();
+        Ref.put(AtomRecorder.push(Ref.get(recorder), atom), recorder);
+        fn(atom)
+    }
+
     pub def runGen(f: Unit -> Unit \ Gen): RoseTree[List[DrawAtom]] \ Random = region rc {
         let recorder = Ref.fresh(rc, AtomRecorder.create());
 
@@ -21,20 +30,21 @@ pub mod Gen {
             f()
         } with handler Gen {
             def getBool(_, resume) = {
-                let atom = AtomSource.getAtom();
-                Ref.put(AtomRecorder.push(Ref.get(recorder), atom), recorder);
-                let result = BoolGen.produce(BoolGen.basic(), atom);
+                let result = mapAtom(recorder, BoolGen.produce(BoolGen.basic()));
                 resume(result)
             }
-            def getCustomBool(opts, resume) = {
-                let atom = AtomSource.getAtom();
-                Ref.put(AtomRecorder.push(Ref.get(recorder), atom), recorder);
-                let result = BoolGen.produce(
-                    BoolGen({
-                        shrinkingTowards = opts#shrinkingTowards
-                    }),
-                    atom
-                );
+            def getBoolWith(fn, resume) = {
+                let gen = fn(BoolGen.basic());
+                let result = mapAtom(recorder, BoolGen.produce(gen));
+                resume(result)
+            }
+            def getInt64(resume) = {
+                let result = mapAtom(recorder, IntGen64.produce(IntGen64.basic()));
+                resume(result)
+            }
+            def getInt64With(fn, resume) = {
+                let gen = fn(IntGen64.basic());
+                let result = mapAtom(recorder, IntGen64.produce(gen));
                 resume(result)
             }
             def ascend(resume) = {
