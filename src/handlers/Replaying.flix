@@ -4,28 +4,29 @@ pub mod Replaying {
     use Replaying.SourceDepleted
     use Math.Random
 
-    pub eff SourceDepleted [a] {
-        def thro(): a
+    pub eff SourceDepleted {
+        def thro(): DrawAtom
     }
 
-    pub eff InvalidGeneratorDetected [a] {
-        def thro(): a
+    pub eff InvalidGeneratorDetected {
+        def thro(msg: String): HistoryZipper
     }
 
     pub def handleGen(
         history: RoseTree[List[DrawAtom]],
-        f: Unit -> Unit \ Gen
-    ): RoseTree[List[TraceEntry]] \ {
-        SourceDepleted[DrawAtom],
-        InvalidGeneratorDetected[HistoryZipper]
-    } = region rc {
+        f: Unit -> Unit \ ef
+    ): RoseTree[List[TraceEntry]] \ ef
+        + {
+            SourceDepleted,
+            InvalidGeneratorDetected
+        } - Gen = region rc {
         let recorder = Ref.fresh(rc, Recorder.create());
         let historyZipper = Ref.fresh(
             rc,
             HistoryZipper.fromTree(history)
         );
 
-        def nextAtom(): DrawAtom \ { SourceDepleted[DrawAtom], Read[rc], Write[rc] } = {
+        def nextAtom(): DrawAtom \ { SourceDepleted, Read[rc], Write[rc] } = {
             let zipper = Ref.get(historyZipper);
             let atom = match HistoryZipper.next(zipper) {
                 case None => SourceDepleted.thro()
@@ -80,7 +81,10 @@ pub mod Replaying {
                 match HistoryZipper.up(zipper) {
                     // Impossible unless someone called ascend manually
                     case None => {
-                        let _ = InvalidGeneratorDetected.thro(); ()
+                        let _ = InvalidGeneratorDetected.thro(
+                            "Failure: Looks like someone called z_do_not_use_ascend"
+                        );
+                        ()
                     }
                     case Some(newZipper) => Ref.put(newZipper, historyZipper)
                 };

@@ -20,14 +20,15 @@ pub mod Gen {
         def z_do_not_use_descend(): Unit
     }
 
+    pub type alias Generator[a] = Unit -> a \ Gen
+
     ///
     /// Call a child generator. You should almost always prefer this over
     /// manually calling multiple compound generation functions in a row.
     ///
-    pub def call(gen: CompoundGen[a]): a \ Gen = {
-        let CompoundGen(innerGen) = gen;
+    pub def call(gen: Generator[a]): a \ Gen = {
         z_do_not_use_descend();
-        let result = innerGen();
+        let result = gen();
         z_do_not_use_ascend();
         result
     }
