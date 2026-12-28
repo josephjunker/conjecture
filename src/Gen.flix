@@ -1,5 +1,6 @@
 pub mod Gen {
     use Math.Random
+
     pub eff Gen {
         def getBool(): Bool
         def getBoolWith(f: BoolGen -> BoolGen): Bool

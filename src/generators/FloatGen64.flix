@@ -72,12 +72,25 @@ pub mod FloatGen64 {
         let result = match atom1 {
             case Trivial1 => shrinkingTowards
             case Trivial2 => shrinkingTowards
-            case Regular(magnitude, sign, _) => generateFromSecondAtom(
-                gen,
-                magnitude,
-                atom2,
-                sign
-            )
+            case Regular(magnitude, sign, simplify) => {
+                let generated = generateFromSecondAtom(
+                    gen,
+                    magnitude,
+                    atom2,
+                    sign
+                );
+                if (simplify == Simplify.Yes)
+                    Int64.toFloat64(
+                        Float64.clampToInt64(
+                            min = Int64.minValue(),
+                            max = Int64.maxValue(),
+                            nanValue = 0i64,
+                            generated
+                        )
+                    )
+                else
+                    generated
+            }
             case Edge(magnitude, sign) =>
                 match matchMagnitude(magnitude) {
                     case SizeCase.One =>
