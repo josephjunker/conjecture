@@ -40,36 +40,16 @@ pub mod Property {
     }
 
     def runGeneration(gen: Generator[a], history: History): GenerationResult[a] = {
-        region rc {
-            let genned = Ref.fresh(rc, None);
-            let traceRef = Ref.fresh(rc, None);
-            let sourceWasDepleted = Ref.fresh(rc, false);
-            let invalidGeneratorError = Ref.fresh(rc, None);
-            run {
-                let trace = run {
-                    let generated = gen();
-                    Ref.put(Some(generated), genned)
-                } with Replaying.handleGen(history);
-                Ref.put(Some(trace), traceRef);
-                ()
-            } with handler SourceDepleted {
-                def thro(_) = {
-                    Ref.put(true, sourceWasDepleted); ()
-                }
-            }
-              with handler InvalidGeneratorDetected {
-                def thro(msg, _) = {
-                    Ref.put(Some(msg), invalidGeneratorError); ()
-                }
-            };
-            match (Ref.get(invalidGeneratorError), Ref.get(sourceWasDepleted)) {
-                case (Some(err), _) => GenerationResult.InvalidGenerator(err)
-                case (_, true) => GenerationResult.SourceDepleted
-                case _ => match (Ref.get(genned), Ref.get(traceRef)) {
-                    case (Some(a), Some(t)) => GenerationResult.Success(a, t)
-                    case _                  => unreachable!()
-                }
-            }
+        run {
+            let (genned, trace) = run {
+                gen()
+            } with Replaying.handleGen(history);
+            GenerationResult.Success(genned, trace)
+        } with handler SourceDepleted {
+            def thro(_) = GenerationResult.SourceDepleted
+        }
+          with handler InvalidGeneratorDetected {
+            def thro(msg, _) = GenerationResult.InvalidGenerator(msg)
         }
     }
 

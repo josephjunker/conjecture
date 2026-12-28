@@ -14,8 +14,8 @@ pub mod Replaying {
 
     pub def handleGen(
         history: RoseTree[List[DrawAtom]],
-        f: Unit -> Unit \ ef
-    ): RoseTree[List[TraceEntry]] \ ef
+        f: Unit -> a \ ef
+    ): (a, RoseTree[List[TraceEntry]]) \ ef
         + {
             SourceDepleted,
             InvalidGeneratorDetected
@@ -42,7 +42,7 @@ pub mod Replaying {
             atom
         };
 
-        run {
+        let generated = run {
             f()
         } with handler Gen {
             def getBool(_, resume) = {
@@ -99,6 +99,6 @@ pub mod Replaying {
             }
         };
 
-        Recorder.toTree(Ref.get(recorder))
+        (generated, Recorder.toTree(Ref.get(recorder)))
     }
 }
