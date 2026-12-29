@@ -3,5 +3,5 @@ pub mod Shrinker {
     pub def shrink(
         tryReproduce: History -> Option[Counterexample[a]],
         initial: Counterexample[a]
-    ): Counterexample[a] = {}
+    ): Counterexample[a] = { ??? }
 }
