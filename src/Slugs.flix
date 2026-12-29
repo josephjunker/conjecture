@@ -185,4 +185,15 @@ pub mod Slugs {
         let RoseTree(root, children) = x;
         JObject(Map#{"r" => ToJson.toJson(root), "c" => ToJson.toJson(children)})
     }
+
+    ///
+    /// Not stack safe, but if the tree is thousands of items deep even after shrinking
+    /// then the user was going to have a bad time either way.
+    ///
+    pub def roseTreeFromJsonSlug(j: Json): Result[JsonError, RoseTree[a]]
+        with FromJson[a] =
+        forM (
+            root <- FromJson.decodeAtKey("r", j);
+            children <- FromJson.decodeAtKey("c", j)
+        ) yield RoseTree(root, children)
 }

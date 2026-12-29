@@ -1,4 +1,6 @@
 pub mod RoseTree {
+    use Util.Json.JsonError
+    use Util.Json.FromJson
     use Util.Json
     use Util.Json.ToJson
     use RoseTree.kMapTree
@@ -152,4 +154,7 @@ pub mod RoseTree {
         pub def toJson(x: RoseTree[a]): Json = Slugs.roseTreeToJsonSlug(x)
     }
 
+    instance FromJson[RoseTree[a]] with FromJson[a] {
+        pub def fromJson(j: Json): Result[JsonError, RoseTree[a]] = Slugs.roseTreeFromJsonSlug(j)
+    }
 }
