@@ -1,3 +1,8 @@
+use Replaying.InvalidGeneratorDetected
+use Replaying.SourceDepleted
+use History.History
+use Property.Property
+use Gen.Generator
 pub mod Property {
     use Net.HttpLayer.urlEncode
     use Replaying.InvalidGeneratorDetected
@@ -5,30 +10,77 @@ pub mod Property {
     use Gen.Generator
     use Math.Random
     use History.History
+    use Counterexample.Counterexample
+    use RichString.{red, cyan, text, bold, yellow}
 
     pub type alias Property[a] = a -> Unit \ Assert
 
-    pub def runProperty(gen: Generator[a], prop: Property[a]): Unit \ { Random, Assert } = {
+    pub def runProperty(gen: Generator[a], prop: Property[a]): Unit \ { Random, Assert }
+        with ToString[a] = {
         let runCount = 100;
         runMany(gen, prop, runCount)
     }
 
-    def runMany(gen: Generator[a], prop: Property[a], times: Int32): Unit \ { Random, Assert } = {
-        runOnce(gen, prop);
-        runMany(gen, prop, times - 1)
+    def runMany(gen: Generator[a], prop: Property[a], times: Int32): Unit \ { Random, Assert }
+        with ToString[a] = {
+        if (times == 0)
+            ()
+        else {
+            runOnce(gen, prop);
+            runMany(gen, prop, times - 1)
+        }
     }
 
-    def runOnce(gen: Generator[a], prop: Property[a]): Unit \ { Random } = {
+    def runOnce(gen: Generator[a], prop: Property[a]): Unit \ { Random, Assert } with ToString[a] = {
         let history = run {
             let _ = gen(); ()
         } with Recording.handleGen;
 
-        let _ = runCapturingAssertions(gen, prop, history); ()
+        let runResult = runCapturingAssertions(gen, prop, history);
+        match runResult {
+            case RunResult.Pass => ()
+            case RunResult.SourceDepleted => {
+                Assert.assert(
+                    false,
+                    RichString.fromString("Nondeterminism was detected in the generator")
+                );
+                ()
+            }
+            case RunResult.InvalidGenerator(msg) => {
+                Assert.assert(
+                    false,
+                    RichString.fromString("An error was detected in the generator: " ++ msg)
+                );
+                ()
+            }
+            case RunResult.Failure(counterexample) => {
+                let tryReproduce = hist -> {
+                    match runCapturingAssertions(gen, prop, hist) {
+                        case RunResult.Failure(c) => Some(c)
+                        case _                    => None
+                    }
+                };
+                let minimal = Shrinker.shrink(tryReproduce, counterexample);
+                throwFinalError(minimal)
+            }
+        }
+    }
+
+    def throwFinalError(counterexample: Counterexample[a]): Unit \ Assert with ToString[a] = {
+        let Counterexample(innerError, value, _) = counterexample;
+        Assert.assert(
+            false,
+            red("Property failed\n\n")
+                + text("Assertion error:\n")
+                + innerError
+                + text("\nCounterexample:\n")
+                + yellow("${value}")
+        )
     }
 
     enum RunResult[a] {
         case Pass,
-        case Failure(RichString, a, RoseTree[List[TraceEntry]]),
+        case Failure(Counterexample[a]),
         case SourceDepleted,
         case InvalidGenerator(String)
     }
@@ -71,7 +123,7 @@ pub mod Property {
                 };
                 match err {
                     case None      => RunResult.Pass
-                    case Some(msg) => RunResult.Failure(msg, value, trace)
+                    case Some(msg) => RunResult.Failure(Counterexample(msg, value, trace))
                 }
             }
         }

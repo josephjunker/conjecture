@@ -1,4 +1,6 @@
 pub mod RoseTree {
+    use Util.Json
+    use Util.Json.ToJson
     use RoseTree.kMapTree
     use RoseTree.kMapList
     pub enum RoseTree[a] with Eq, Order, ToString {
@@ -145,4 +147,9 @@ pub mod RoseTree {
 
     pub def subtrees(tree: RoseTree[a]): List[RoseTree[a]] =
         RoseTree.kSubtreesTree(tree, Nil, x -> List.reverse(x))
+
+    instance ToJson[RoseTree[a]] with ToJson[a] {
+        pub def toJson(x: RoseTree[a]): Json = Slugs.roseTreeToJsonSlug(x)
+    }
+
 }
