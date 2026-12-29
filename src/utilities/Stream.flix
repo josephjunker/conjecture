@@ -1,0 +1,97 @@
+///
+/// A type for lazy streams.
+/// Kind of silly to do this in a language with effects,
+/// rather than just define an Iterable effect, but I haven't
+/// figured out how to properly do that yet.
+///
+pub mod Stream {
+    use SemiGroup.combine
+    use Stream.StreamEntry.Item
+    use Stream.StreamEntry.Nil
+    pub enum Stream[a: Type, ef: Eff](Unit -> StreamEntry[a, ef] \ ef)
+
+    instance SemiGroup[Stream[a, ef]] {
+        pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = combine(x, y)
+    }
+
+    instance Monoid[Stream[a, ef]] {
+        pub def empty(_unit: Unit): Stream[a, ef] = empty()
+    }
+
+    enum StreamEntry[a: Type, ef: Eff] {
+        case Nil,
+        case Item(a, Stream[a, ef])
+    }
+
+    def mapEntry(f: a -> b \ ef0, x: StreamEntry[a, ef1]): StreamEntry[b, { ef0, ef1 }] \ ef0 = match x {
+        case Nil           => Nil
+        case Item(a, next) => Item(f(a), map(f, next))
+    }
+
+    pub def map(f: a -> b \ ef0, x: Stream[a, ef1]): Stream[b, { ef0, ef1 }] = {
+        let Stream(streamFn) = x;
+        Stream(() -> mapEntry(f, streamFn()))
+    }
+
+    pub def empty(): Stream[a, _ef] = Stream(() -> Nil)
+
+    pub def of(x: a): Stream[a, _ef] = Stream(() -> Item(x, Stream(() -> Nil)))
+
+    pub def fromList(l: List[a]): Stream[a, {}] = match l {
+        case List.Nil         => Stream(() -> Nil)
+        case List.Cons(x, xs) => Stream(() -> Item(x, fromList(xs)))
+    }
+
+    pub def filter(f: a -> Bool, x: Stream[a, ef]): Stream[a, ef] = {
+        Stream(
+            () -> match invoke(x) {
+                case Nil => Nil
+                case Item(a, next) => if (f(a))
+                    Item(a, next)
+                else
+                    invoke(filter(f, next))
+            }
+        )
+    }
+
+    pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = {
+        Stream(
+            () -> match invoke(x) {
+                case Nil           => invoke(y)
+                case Item(a, next) => Item(a, combine(next, y))
+            }
+        )
+    }
+
+    def invoke(x: Stream[a, ef]): StreamEntry[a, ef] \ ef = {
+        let Stream(fn) = x;
+        fn()
+    }
+
+    pub def take(n: Int32, x: Stream[a, ef]): Stream[a, ef] = {
+        Stream(
+            () ->
+                if (n <= 0)
+                    Nil
+                else
+                    match invoke(x) {
+                        case Nil           => Nil
+                        case Item(a, next) => Item(a, take(n - 1, next))
+                    }
+        )
+    }
+
+    pub def takeWhile(f: a -> Bool \ ef0, x: Stream[a, ef1]): Stream[a, { ef0, ef1 }] = {
+        Stream(
+            () -> match invoke(x) {
+                case Nil           => Nil
+                case Item(a, next) => if (f(a)) Item(a, takeWhile(f, next)) else Nil
+            }
+        )
+    }
+
+    pub def first(x: Stream[a, ef1]): Option[a] \ ef1 = match invoke(x) {
+        case Nil        => None
+        case Item(a, _) => Some(a)
+    }
+}
