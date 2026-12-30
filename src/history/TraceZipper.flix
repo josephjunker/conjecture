@@ -1,4 +1,6 @@
 pub mod TraceZipper {
+    use Fs.DirList.list
+    use TraceZipper.chaseToAtomIndex
     use TraceZipper.chaseToNextAtom
     use TraceZipper.chaseExitSubtree
     use TraceEntry.{Right, Down}
@@ -115,6 +117,93 @@ pub mod TraceZipper {
                             chaseToNextAtom(childZipper)
                     }
                 }
+            }
+        }
+    }
+
+    ///
+    /// Invariant: if this returns `Some`, then the entry being pointed at is a `Right`
+    ///
+    pub def chaseToAtomIndex(zipper: TraceZipper, i: Int32): Option[TraceZipper] = {
+        let maybeChasedZipper = chaseToNextAtom(zipper);
+        if (i <= 0)
+            maybeChasedZipper
+        else
+            match maybeChasedZipper {
+                case None => None
+                case Some(chasedZipper) => {
+                    let progressed = match right(chasedZipper) {
+                        case None             => chaseExitSubtree(chasedZipper)
+                        case Some(movedRight) => Some(movedRight)
+                    };
+                    match progressed {
+                        case None                   => None
+                        case Some(progressedZipper) => chaseToAtomIndex(progressedZipper, i - 1)
+                    }
+                }
+            }
+    }
+
+    pub def toTrace(zipper: TraceZipper): Trace = {
+        let TraceZipper(contents) = zipper;
+        Trace(
+            RoseTreeZipper.toTree(contents)
+                |> Functor.map(
+                    tuple -> {
+                        let (_, maybeZipper) = tuple;
+                        Option.map(ListZipper.toList, maybeZipper)
+                            |> Option.getWithDefault(Nil)
+                    }
+                )
+        )
+    }
+
+    ///
+    /// Returns the current DrawAtom. If the zipper is aiming at a
+    /// `Down`, it will chase until it finds a `Right`
+    ///
+    pub def focus(zipper: TraceZipper): Option[DrawAtom] = {
+        match chaseToNextAtom(zipper) {
+            case None => None
+            case Some(newZipper) => {
+                let TraceZipper(contents) = newZipper;
+                let (_, maybeListZipper) = RoseTreeZipper.value(contents);
+                match maybeListZipper {
+                    case None => None
+                    case Some(listZipper) => {
+                        let traceEntry = ListZipper.get(listZipper);
+                        match traceEntry {
+                            // chaseToNextAtom above guarantees that if we're pointing
+                            // at something, then that thing is a `Right`. A `Down`
+                            // here would indicate a bug.
+                            case Down        => unreachable!()
+                            case Right(atom) => Some(atom)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub def replace(zipper: TraceZipper, atom: DrawAtom): Option[TraceZipper] = {
+        match chaseToNextAtom(zipper) {
+            case None => None
+            case Some(normalized) => {
+                let TraceZipper(contents) = normalized;
+                let newContents =
+                    RoseTreeZipper.update(
+                        root -> {
+                            let (index, maybeListZipper) = root;
+                            let newListZipper =
+                                Option.map(
+                                    listZipper -> ListZipper.replace(listZipper, Right(atom)),
+                                    maybeListZipper
+                                );
+                            (index, newListZipper)
+                        },
+                        contents
+                    );
+                Some(TraceZipper(newContents))
             }
         }
     }
