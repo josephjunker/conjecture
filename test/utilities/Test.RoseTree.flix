@@ -63,4 +63,21 @@ mod TestRoseTree {
 
         assertEq({expected = expected}, RoseTree.subtrees(tree1))
     }
+
+    @Test
+    def mapIsTailRecursive(): Unit \ Assert = {
+        def bigList(depth: Int32, acc: List[RoseTree[Int32]]) = {
+            if (depth <= 0) acc else RoseTree(1, Nil) :: acc
+        };
+
+        def bigTree(depth: Int32, acc: RoseTree[Int32]) = {
+            if (depth <= 0) acc else RoseTree(1, acc :: Nil)
+        };
+
+        let huge = bigTree(100_000, RoseTree(1, bigList(100_000, Nil)));
+
+        let RoseTree(root, _children) = Functor.map(x -> x + 1, huge);
+
+        Assert.assertEq(expected = 2, root)
+    }
 }
