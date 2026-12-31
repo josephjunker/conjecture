@@ -33,6 +33,20 @@ pub mod Stream {
         Stream(() -> mapEntry(f, streamFn()))
     }
 
+    pub def flatMap(
+        f: a -> Stream[b, { ef0, ef1, ef2 }] \ ef1,
+        x: Stream[a, ef2]
+    ): Stream[b, { ef0, ef1, ef2 }] \ { ef0, ef1, ef2 } = {
+        match invoke(x) {
+            case Nil => Stream(() -> Nil)
+            case Item(a, next) => {
+                let first = f(a);
+                let rest = flatMap(f, next);
+                combine(first, rest)
+            }
+        }
+    }
+
     pub def empty(): Stream[a, _ef] = Stream(() -> Nil)
 
     pub def of(x: a): Stream[a, _ef] = Stream(() -> Item(x, Stream(() -> Nil)))
