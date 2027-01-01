@@ -1,4 +1,5 @@
 pub mod Shrinker {
+    use Foldable.count
     use Shrinker.ShrinkResults
     use Shrinker.ShrinkResults.ShrinkResults
     use History.History
@@ -18,15 +19,61 @@ pub mod Shrinker {
     }
 
     def _doShrinkingPass(
-        counterexample: Counterexample[a],
-        useFineReductions: Bool
-    ): ShrinkResults[a] = { ??? }
-
-    def _doTreeShrinkingPass(initialShrinkResults: ShrinkResults[a]): ShrinkResults[a] = {
-        ???
+        currentShrink: ShrinkResults[a],
+        useFineReductions: Bool,
+        tryReproduce: History -> Option[Counterexample[a]]
+    ): ShrinkResults[a] = {
+        doTreeShrinkingPass(
+            doAtomShrinkingPass(currentShrink, useFineReductions, tryReproduce),
+            tryReproduce
+        )
     }
 
-    def _doAtomShrinkingPass(
+    def doTreeShrinkingPass(
+        initialShrinkResults: ShrinkResults[a],
+        tryReproduce: History -> Option[Counterexample[a]]
+    ): ShrinkResults[a] = {
+        let ShrinkResults(Counterexample(_, _, trace), count) = initialShrinkResults;
+
+        def recursive(
+            stack: List[RoseTreeZipper[List[DrawAtom]]]
+        ): ShrinkResults[a] = match stack {
+            case Nil => initialShrinkResults
+            case Cons(zipper, remaining) => {
+                let subtrees = zipper |> RoseTreeZipper.focus |> RoseTree.subtrees;
+                let candidates = List.map(
+                    RoseTreeZipper.replaceCurrentSubtree(zipper) >> RoseTreeZipper.toTree,
+                    subtrees
+                );
+                match findSubtreeFailure(candidates, tryReproduce) {
+                    case None          => recursive(remaining)
+                    case Some(failure) => ShrinkResults(failure, count + 1)
+                }
+            }
+        };
+
+        let contexts = trace
+            |> Trace.toHistory
+            |> RoseTreeZipper.fromTree
+            |> RoseTreeZipper.getContexts;
+
+        recursive(contexts)
+    }
+
+    def findSubtreeFailure(
+        candidates: List[History],
+        tryReproduce: History -> Option[Counterexample[a]]
+    ): Option[Counterexample[a]] = {
+        match candidates {
+            case Nil => None
+            case Cons(item, tail) => match tryReproduce(item) {
+                case None                 => findSubtreeFailure(tail, tryReproduce)
+                case Some(counterexample) => Some(counterexample)
+            }
+        }
+    }
+
+    def doAtomShrinkingPass(
         initialShrinkResults: ShrinkResults[a],
         useFineReductions: Bool,
         tryReproduce: History -> Option[Counterexample[a]]

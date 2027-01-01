@@ -210,4 +210,41 @@ pub mod RoseTreeZipper {
         };
         recursive(zipper, Nil)
     }
+
+    pub def childZippers(zipper: RoseTreeZipper[a]): List[RoseTreeZipper[a]] = {
+        def recursive(
+            child: Option[RoseTreeZipper[a]],
+            acc: List[RoseTreeZipper[a]]
+        ): List[RoseTreeZipper[a]] = {
+            match child {
+                case None    => acc
+                case Some(x) => recursive(right(x), x :: acc)
+            }
+        };
+
+        recursive(leftmostChild(zipper), Nil)
+    }
+
+    pub def getContexts(zipper: RoseTreeZipper[a]): List[RoseTreeZipper[a]] = {
+        def recursive(
+            acc: List[RoseTreeZipper[a]],
+            stack: List[RoseTreeZipper[a]]
+        ): List[RoseTreeZipper[a]] = match stack {
+            case Nil => List.reverse(acc)
+            case Cons(current, tail) => {
+                let newAcc = current :: acc;
+                let newStack = List.append(
+                    childZippers(current),
+                    tail
+                );
+                recursive(newAcc, newStack)
+            }
+        };
+        recursive(Nil, zipper :: Nil)
+    }
+
+    pub def focus(zipper: RoseTreeZipper[a]): RoseTree[a] = {
+        let RoseTreeZipper(_, _, subtree, _) = zipper;
+        subtree
+    }
 }
