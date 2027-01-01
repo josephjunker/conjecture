@@ -68,6 +68,22 @@ pub mod Stream {
         )
     }
 
+    pub def filterMap(
+        f: a -> Option[b] \ ef0,
+        x: Stream[a, ef1]
+    ): Stream[b, { ef0, ef1 }] \ { ef0, ef1 } = {
+        flatMap(
+            item -> {
+                let mapped = f(item);
+                match mapped {
+                    case None    => Stream.empty()
+                    case Some(y) => Stream.of(y)
+                }
+            },
+            x
+        )
+    }
+
     pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = {
         Stream(
             () -> match invoke(x) {

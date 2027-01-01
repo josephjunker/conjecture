@@ -22,16 +22,31 @@ pub mod Shrinker {
         useFineReductions: Bool
     ): ShrinkResults[a] = { ??? }
 
+    def _doTreeShrinkingPass(initialShrinkResults: ShrinkResults[a]): ShrinkResults[a] = {
+        ???
+    }
+
     def _doAtomShrinkingPass(
         initialShrinkResults: ShrinkResults[a],
-        useFineReductions: Bool
+        useFineReductions: Bool,
+        tryReproduce: History -> Option[Counterexample[a]]
     ): ShrinkResults[a] = {
         def recursive(currentResults: ShrinkResults[a], index: Int32): ShrinkResults[a] = {
             let ShrinkResults(Counterexample(_, _, trace), count) = currentResults;
             if (index >= Trace.atomCount(trace))
                 currentResults
             else {
-                ???
+                let maybeShrunk = getTargetAtomShrinks(trace, index, useFineReductions)
+                    |> Stream.map(tryReproduce)
+                    |> Stream.filter(option -> not Option.isEmpty(option))
+                    |> Stream.filterMap(x -> x)
+                    |> Stream.first;
+                match maybeShrunk {
+                    case None => recursive(currentResults, index + 1)
+                    case Some(counterexample) => {
+                        recursive(ShrinkResults(counterexample, count + 1), index + 1)
+                    }
+                }
             }
         };
         recursive(initialShrinkResults, 0)
@@ -42,13 +57,24 @@ pub mod Shrinker {
         targetAtomIndex: Int32,
         useFineReductions: Bool
     ): Stream[History, {}] = {
+        def replaceFocus(zipper: TraceZipper, atom: DrawAtom): Stream[TraceZipper, {}] =
+            match TraceZipper.replace(zipper, atom) {
+                case None            => Stream.empty()
+                case Some(newZipper) => Stream.of(newZipper)
+            };
         let maybeZipper = TraceZipper.fromTrace(trace)
             |> TraceZipper.chaseToAtomIndex(targetAtomIndex);
         let shrunkZippers = match maybeZipper {
-            case None         => Stream.empty()
-            case Some(zipper) => ???
+            case None => Stream.empty()
+            case Some(zipper) => match TraceZipper.focus(zipper) {
+                case None => Stream.empty()
+                case Some(atom) =>
+                    shrinkAtom(atom, useFineReductions)
+                        |> Stream.flatMap(smallAtom -> replaceFocus(zipper, smallAtom))
+            }
         };
-        ???
+        shrunkZippers
+            |> Stream.map(zipper -> zipper |> TraceZipper.toTrace |> Trace.toHistory)
     }
 
     def shrinkAtom(atom: DrawAtom, useFineReductions: Bool): Stream[DrawAtom, {}] =
