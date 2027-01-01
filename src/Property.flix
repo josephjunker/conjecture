@@ -122,8 +122,10 @@ pub mod Property {
                     }
                 };
                 match err {
-                    case None      => RunResult.Pass
-                    case Some(msg) => RunResult.Failure(Counterexample(msg, value, trace))
+                    case None => RunResult.Pass
+                    case Some(msg) => RunResult.Failure(
+                        Counterexample(msg, value, Trace(trace))
+                    )
                 }
             }
         }

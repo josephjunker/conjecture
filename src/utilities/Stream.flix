@@ -10,17 +10,17 @@ pub mod Stream {
     use Stream.StreamEntry.Nil
     pub enum Stream[a: Type, ef: Eff](Unit -> StreamEntry[a, ef] \ ef)
 
+    enum StreamEntry[a: Type, ef: Eff] {
+        case Nil,
+        case Item(a, Stream[a, ef])
+    }
+
     instance SemiGroup[Stream[a, ef]] {
         pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = combine(x, y)
     }
 
     instance Monoid[Stream[a, ef]] {
         pub def empty(_unit: Unit): Stream[a, ef] = empty()
-    }
-
-    enum StreamEntry[a: Type, ef: Eff] {
-        case Nil,
-        case Item(a, Stream[a, ef])
     }
 
     def mapEntry(f: a -> b \ ef0, x: StreamEntry[a, ef1]): StreamEntry[b, { ef0, ef1 }] \ ef0 = match x {
@@ -107,5 +107,16 @@ pub mod Stream {
     pub def first(x: Stream[a, ef1]): Option[a] \ ef1 = match invoke(x) {
         case Nil        => None
         case Item(a, _) => Some(a)
+    }
+
+    pub def iterate(
+        initial: a,
+        condition: a -> Bool \ { ef0, ef1 },
+        update: a -> a \ { ef0, ef1 }
+    ): Stream[a, { ef0, ef1 }] \ { ef0, ef1 } = {
+        if (condition(initial))
+            Stream.empty()
+        else
+            Stream(() -> Item(initial, iterate(update(initial), condition, update)))
     }
 }

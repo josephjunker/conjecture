@@ -124,7 +124,7 @@ pub mod TraceZipper {
     ///
     /// Invariant: if this returns `Some`, then the entry being pointed at is a `Right`
     ///
-    pub def chaseToAtomIndex(zipper: TraceZipper, i: Int32): Option[TraceZipper] = {
+    pub def chaseToAtomIndex(i: Int32, zipper: TraceZipper): Option[TraceZipper] = {
         let maybeChasedZipper = chaseToNextAtom(zipper);
         if (i <= 0)
             maybeChasedZipper
@@ -138,7 +138,7 @@ pub mod TraceZipper {
                     };
                     match progressed {
                         case None                   => None
-                        case Some(progressedZipper) => chaseToAtomIndex(progressedZipper, i - 1)
+                        case Some(progressedZipper) => chaseToAtomIndex(i - 1, progressedZipper)
                     }
                 }
             }

@@ -2,7 +2,7 @@ pub mod Shrinker {
     use Shrinker.ShrinkResults
     use Shrinker.ShrinkResults.ShrinkResults
     use History.History
-    use DrawAtom.{Sign, Simplify, Regular}
+    use DrawAtom.{Sign, Simplify, Trivial1, Trivial2, Regular, Edge}
     use DrawAtom.Sign.{Positive, Negative}
     use DrawAtom.Simplify.{Yes, No}
 
@@ -23,13 +23,141 @@ pub mod Shrinker {
     ): ShrinkResults[a] = { ??? }
 
     def _doAtomShrinkingPass(
-        initialCounterexample: Counterexample[a],
+        initialShrinkResults: ShrinkResults[a],
         useFineReductions: Bool
     ): ShrinkResults[a] = {
-        def recursive(counterExample: Counterexample[a], index: Int32): ShrinkResults[a] = {
-            ???
+        def recursive(currentResults: ShrinkResults[a], index: Int32): ShrinkResults[a] = {
+            let ShrinkResults(Counterexample(_, _, trace), count) = currentResults;
+            if (index >= Trace.atomCount(trace))
+                currentResults
+            else {
+                ???
+            }
         };
-        recursive(initialCounterexample, 0)
+        recursive(initialShrinkResults, 0)
+    }
+
+    def getTargetAtomShrinks(
+        trace: Trace,
+        targetAtomIndex: Int32,
+        useFineReductions: Bool
+    ): Stream[History, {}] = {
+        let maybeZipper = TraceZipper.fromTrace(trace)
+            |> TraceZipper.chaseToAtomIndex(targetAtomIndex);
+        let shrunkZippers = match maybeZipper {
+            case None         => Stream.empty()
+            case Some(zipper) => ???
+        };
+        ???
+    }
+
+    def shrinkAtom(atom: DrawAtom, useFineReductions: Bool): Stream[DrawAtom, {}] =
+        match atom {
+            case Trivial1 => Stream.empty()
+            case Trivial2 => Stream.of(Trivial1)
+            case Regular(magnitude, sign, simplify) =>
+                shrinkRegular(magnitude, sign, simplify, useFineReductions)
+            case Edge(magnitude, sign) => shrinkEdge(magnitude, sign)
+        }
+
+    def shrinkRegular(
+        magnitude: Int64,
+        sign: Sign,
+        simplify: Simplify,
+        useFineReductions: Bool
+    ): Stream[DrawAtom, {}] = {
+        let trivials = Stream.fromList(Trivial1 :: Trivial2 :: Nil);
+        let flags = simplifyFlags(magnitude, sign, simplify);
+        let coarseReductionMagnitudes = coarseReductionSchedule()
+            |> Stream.map(
+                reductionRatio ->
+                    floatToInt(Int64.toFloat64(magnitude) / reductionRatio)
+            );
+        let coarseReduced = shrunkAtomsFromMagnitudes(coarseReductionMagnitudes, sign, simplify);
+        let fineReducedMagnitudes = if (useFineReductions)
+            fineReductionSchedule(magnitude)
+        else
+            Stream.empty();
+        let fineReduced = shrunkAtomsFromMagnitudes(fineReducedMagnitudes, sign, simplify);
+
+        fineReduced
+            |> Stream.combine(coarseReduced)
+            |> Stream.combine(Stream.combine(trivials, flags))
+    }
+
+    def shrinkEdge(initialMagnitude: Int64, sign: Sign): Stream[DrawAtom, {}] = {
+        // Arbitrary choice of values. We want some sort of non-edge case
+        // in general.
+        let magnitudes = Stream.iterate(
+            1i64,
+            magnitude -> magnitude < 100_000i64,
+            magnitude -> floatToInt(Int64.toFloat64(magnitude) * 1.5f64 + 3f64)
+        );
+        let atoms = magnitudes
+            |> Stream.flatMap(
+                magnitude ->
+                    Stream.combine(
+                        simplifyFlags(magnitude, Sign.Negative, Simplify.No),
+                        Stream.of(Regular(magnitude, Sign.Negative, Simplify.No))
+                    )
+            );
+        let trivials = Stream.fromList(Trivial1 :: Trivial2 :: Nil);
+        let flag = if (sign == Sign.Negative)
+            Stream.of(Edge(initialMagnitude, Sign.Positive))
+        else
+            Stream.empty();
+        Stream.combine(Stream.combine(trivials, atoms), flag)
+    }
+
+    def coarseReductionSchedule(): Stream[Float64, {}] = {
+        // This choice of values is relatively arbitrary
+        Stream.fromList(
+            List#{
+                1000f64,
+                500f64,
+                100f64,
+                20f64,
+                10f64,
+                2f64,
+                1.5f64,
+                1.4f64,
+                1.25f64,
+                1.1f64,
+                1.05f64,
+                1.01f64,
+                1.001f64,
+                1.0001f64
+            }
+        )
+    }
+
+    def fineReductionSchedule(magnitude: Int64): Stream[Int64, {}] = {
+        let countingUp = Stream.iterate(
+            0i64,
+            i -> i < magnitude and i < 100i64,
+            i -> i + 1i64
+        );
+        let countingDown = Stream.iterate(
+            magnitude,
+            newMagnitude -> magnitude - newMagnitude < 100i64,
+            i -> i - 1i64
+        );
+        Stream.combine(countingUp, countingDown)
+    }
+
+    def shrunkAtomsFromMagnitudes(
+        magnitudes: Stream[Int64, {}],
+        sign: Sign,
+        simplify: Simplify
+    ): Stream[DrawAtom, {}] = {
+        magnitudes
+            |> Stream.flatMap(
+                magnitude ->
+                    Stream.combine(
+                        simplifyFlags(magnitude, sign, simplify),
+                        Stream.of(Regular(magnitude, sign, simplify))
+                    )
+            )
     }
 
     def simplifyFlags(magnitude: Int64, sign: Sign, simplify: Simplify): Stream[DrawAtom, {}] = {
@@ -45,4 +173,14 @@ pub mod Shrinker {
             case _ => Stream.of(Regular(magnitude, Positive, Yes))
         }
     }
+
+    def floatToInt(float: Float64): Int64 = {
+        Float64.clampToInt64(
+            min = Int64.minValue(),
+            max = Int64.maxValue(),
+            nanValue = 0i64,
+            float
+        )
+    }
+
 }
