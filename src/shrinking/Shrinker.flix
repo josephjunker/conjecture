@@ -1,4 +1,5 @@
 pub mod Shrinker {
+    use Shrinker.shrinkAtReductionLevel
     use Foldable.count
     use Shrinker.ShrinkResults
     use Shrinker.ShrinkResults.ShrinkResults
@@ -12,13 +13,47 @@ pub mod Shrinker {
     pub def shrink(
         tryReproduce: History -> Option[Counterexample[a]],
         initial: Counterexample[a]
-    ): Counterexample[a] = {
-        let lastShrinkResults = ShrinkResults(initial, 0);
-        let currentShrinkResults = ???;
-        ???
+    ): ShrinkResults[a] = {
+        let coarseShrunk = shrinkAtReductionLevel(
+            ShrinkResults(initial, 0),
+            false,
+            0,
+            tryReproduce
+        );
+        shrinkAtReductionLevel(
+            coarseShrunk,
+            true,
+            0,
+            tryReproduce
+        )
     }
 
-    def _doShrinkingPass(
+    pub def shrinkAtReductionLevel(
+        initial: ShrinkResults[a],
+        useFineReductions: Bool,
+        count: Int32,
+        tryReproduce: History -> Option[Counterexample[a]]
+    ): ShrinkResults[a] = {
+        // TODO: make this based on time rather than steps
+        if (count > 10_000)
+            initial
+        else {
+            let shrunk = doShrinkingPass(initial, useFineReductions, tryReproduce);
+            let ShrinkResults(Counterexample(_, _, oldTrace), _) = initial;
+            let ShrinkResults(Counterexample(_, _, newTrace), _) = shrunk;
+            if (newTrace == oldTrace)
+                initial
+            else
+                shrinkAtReductionLevel(
+                    shrunk,
+                    useFineReductions,
+                    count + 1,
+                    tryReproduce
+                )
+        }
+    }
+
+    def doShrinkingPass(
         currentShrink: ShrinkResults[a],
         useFineReductions: Bool,
         tryReproduce: History -> Option[Counterexample[a]]

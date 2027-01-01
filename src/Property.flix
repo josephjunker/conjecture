@@ -4,6 +4,8 @@ use History.History
 use Property.Property
 use Gen.Generator
 pub mod Property {
+    use Shrinker.ShrinkResults.ShrinkResults
+    use Shrinker.ShrinkResults
     use Net.HttpLayer.urlEncode
     use Replaying.InvalidGeneratorDetected
     use Replaying.SourceDepleted
@@ -66,11 +68,14 @@ pub mod Property {
         }
     }
 
-    def throwFinalError(counterexample: Counterexample[a]): Unit \ Assert with ToString[a] = {
-        let Counterexample(innerError, value, _) = counterexample;
+    def throwFinalError(shrunk: ShrinkResults[a]): Unit \ Assert with ToString[a] = {
+        let ShrinkResults(Counterexample(innerError, value, _), shrunkCount) = shrunk;
         Assert.assert(
             false,
             red("Property failed\n\n")
+                + text("Shrunk ")
+                + text(shrunkCount)
+                + text(" times\n")
                 + text("Assertion error:\n")
                 + innerError
                 + text("\nCounterexample:\n")
