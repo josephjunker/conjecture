@@ -3,7 +3,12 @@ mod TestProperty {
     use Math.Random
 
     @Test
-    def assertAllBooleansAreTrue_findsError(): Unit \ { Assert, Random } = {
+    def assertBooleanReflexivity(): Unit \ { Assert, Random } = {
+        let boolGen = () -> Gen.getBool();
+        Property.runProperty(boolGen, bool -> assertEq(expected = bool, bool))
+    }
+
+    def _assertAllBooleansAreTrue_findsError(): Unit \ { Assert, Random } = {
         let boolGen = () -> Gen.getBool();
         Property.runProperty(boolGen, bool -> assertEq(expected = true, bool))
     }

@@ -123,8 +123,8 @@ pub mod Property {
                 let err = run {
                     prop(value); None
                 } with handler Assert {
-                    def assert(_, msg, _) = {
-                        Some(msg)
+                    def assert(cond, msg, _) = {
+                        if (cond) None else Some(msg)
                     }
                 };
                 match err {
