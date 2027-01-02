@@ -70,16 +70,17 @@ pub mod Property {
 
     def throwFinalError(shrunk: ShrinkResults[a]): Unit \ Assert with ToString[a] = {
         let ShrinkResults(Counterexample(innerError, value, _), shrunkCount) = shrunk;
-        Assert.assert(
-            false,
-            red("Property failed\n\n")
-                + text("Shrunk ")
-                + text(shrunkCount)
-                + text(" times\n")
-                + text("Assertion error:\n")
-                + innerError
-                + text("\nCounterexample:\n")
-                + yellow("${value}")
+        Assert.fail(
+            RichString.toString(
+                red("Property failed\n\n")
+                    + text("Shrunk ")
+                    + text(shrunkCount)
+                    + text(" times\n")
+                    + text("Assertion error:\n")
+                    + innerError
+                    + text("\nCounterexample:\n")
+                    + yellow("${value}")
+            )
         )
     }
 

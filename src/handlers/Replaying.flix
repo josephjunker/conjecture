@@ -91,11 +91,12 @@ pub mod Replaying {
                 resume()
             }
             def z_do_not_use_descend(resume) = {
+                let zipper = Ref.get(historyZipper);
                 let newRecorder = Recorder.descend(
                     Recorder.push(Ref.get(recorder), TraceEntry.Down)
                 );
                 Ref.put(newRecorder, recorder);
-                match HistoryZipper.down() {
+                match HistoryZipper.down(zipper) {
                     // Impossible unless someone called descend manually
                     case None => {
                         let _ = InvalidGeneratorDetected.thro(

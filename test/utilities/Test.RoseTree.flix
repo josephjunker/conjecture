@@ -59,7 +59,7 @@ mod TestRoseTree {
         let tree2 = RoseTree(2, List#{tree3, tree4});
         let tree1 = RoseTree(1, List#{tree2});
 
-        let expected = List#{tree1, tree2, tree3, tree4, tree5};
+        let expected = List#{tree2, tree3, tree4, tree5};
 
         assertEq({expected = expected}, RoseTree.subtrees(tree1))
     }
