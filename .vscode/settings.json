@@ -2,6 +2,7 @@
     "workbench.colorTheme": "Junker Dusty",
     "cSpell.words": [
         "Tailrec",
-        "trivials"
+        "trivials",
+        "dprintln"
     ]
 }

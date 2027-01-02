@@ -14,6 +14,7 @@ pub mod Property {
     use History.History
     use Counterexample.Counterexample
     use RichString.{red, cyan, text, bold, yellow}
+    use Debug.dprintln
 
     pub type alias Property[a] = a -> Unit \ Assert
 
@@ -25,9 +26,11 @@ pub mod Property {
 
     def runMany(gen: Generator[a], prop: Property[a], times: Int32): Unit \ { Random, Assert }
         with ToString[a] = {
-        if (times == 0)
+        dprintln("what the hell");
+        if (times <= 0)
             ()
         else {
+            dprintln("Run ${times}");
             runOnce(gen, prop);
             runMany(gen, prop, times - 1)
         }
@@ -40,8 +43,11 @@ pub mod Property {
 
         let runResult = runCapturingAssertions(gen, prop, history);
         match runResult {
-            case RunResult.Pass => ()
+            case RunResult.Pass => {
+                dprintln("RunResult: Pass"); ()
+            }
             case RunResult.SourceDepleted => {
+                dprintln("RunResult: SourceDepleted");
                 Assert.assert(
                     false,
                     RichString.fromString("Nondeterminism was detected in the generator")
@@ -49,6 +55,7 @@ pub mod Property {
                 ()
             }
             case RunResult.InvalidGenerator(msg) => {
+                dprintln("RunResult: InvalidGenerator");
                 Assert.assert(
                     false,
                     RichString.fromString("An error was detected in the generator: " ++ msg)
@@ -56,6 +63,7 @@ pub mod Property {
                 ()
             }
             case RunResult.Failure(counterexample) => {
+                dprintln("RunResult: Failure");
                 let tryReproduce = hist -> {
                     match runCapturingAssertions(gen, prop, hist) {
                         case RunResult.Failure(c) => Some(c)

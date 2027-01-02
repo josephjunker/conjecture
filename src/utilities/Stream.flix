@@ -1,42 +1,39 @@
 ///
 /// A type for lazy streams.
-/// Kind of silly to do this in a language with effects,
-/// rather than just define an Iterable effect, but I haven't
-/// figured out how to properly do that yet.
 ///
 pub mod Stream {
     use SemiGroup.combine
     use Stream.StreamEntry.Item
     use Stream.StreamEntry.Nil
-    pub enum Stream[a: Type, ef: Eff](Unit -> StreamEntry[a, ef] \ ef)
+    pub enum Stream[a: Type](Unit -> StreamEntry[a])
 
-    enum StreamEntry[a: Type, ef: Eff] {
+    enum StreamEntry[a: Type] {
         case Nil,
-        case Item(a, Stream[a, ef])
+        case Item(a, Stream[a])
     }
 
-    instance SemiGroup[Stream[a, ef]] {
-        pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = combine(x, y)
+    instance SemiGroup[Stream[a]] {
+        pub def combine(x: Stream[a], y: Stream[a]): Stream[a] = combine(x, y)
     }
 
-    instance Monoid[Stream[a, ef]] {
-        pub def empty(_unit: Unit): Stream[a, ef] = empty()
+    instance Monoid[Stream[a]] {
+        pub def empty(_unit: Unit): Stream[a] = empty()
     }
 
-    def mapEntry(f: a -> b \ ef0, x: StreamEntry[a, ef1]): StreamEntry[b, { ef0, ef1 }] \ ef0 = match x {
+    def mapEntry(f: a -> b, x: StreamEntry[a]): StreamEntry[b] = match x {
         case Nil           => Nil
         case Item(a, next) => Item(f(a), map(f, next))
     }
 
-    pub def map(f: a -> b \ ef0, x: Stream[a, ef1]): Stream[b, { ef0, ef1 }] = {
+    pub def map(f: a -> b, x: Stream[a]): Stream[b] = {
         let Stream(streamFn) = x;
         Stream(() -> mapEntry(f, streamFn()))
     }
 
     pub def flatMap(
-        f: a -> Stream[b, { ef0, ef1, ef2 }] \ ef1,
-        x: Stream[a, ef2]
-    ): Stream[b, { ef0, ef1, ef2 }] \ { ef0, ef1, ef2 } = {
+        f: a -> Stream[b],
+        x: Stream[a]
+    ): Stream[b] = {
         match invoke(x) {
             case Nil => Stream(() -> Nil)
             case Item(a, next) => {
@@ -47,16 +44,16 @@ pub mod Stream {
         }
     }
 
-    pub def empty(): Stream[a, _ef] = Stream(() -> Nil)
+    pub def empty(): Stream[a] = Stream(() -> Nil)
 
-    pub def of(x: a): Stream[a, _ef] = Stream(() -> Item(x, Stream(() -> Nil)))
+    pub def of(x: a): Stream[a] = Stream(() -> Item(x, Stream(() -> Nil)))
 
-    pub def fromList(l: List[a]): Stream[a, {}] = match l {
+    pub def fromList(l: List[a]): Stream[a] = match l {
         case List.Nil         => Stream(() -> Nil)
         case List.Cons(x, xs) => Stream(() -> Item(x, fromList(xs)))
     }
 
-    pub def filter(f: a -> Bool, x: Stream[a, ef]): Stream[a, ef] = {
+    pub def filter(f: a -> Bool, x: Stream[a]): Stream[a] = {
         Stream(
             () -> match invoke(x) {
                 case Nil => Nil
@@ -69,9 +66,9 @@ pub mod Stream {
     }
 
     pub def filterMap(
-        f: a -> Option[b] \ ef0,
-        x: Stream[a, ef1]
-    ): Stream[b, { ef0, ef1 }] \ { ef0, ef1 } = {
+        f: a -> Option[b],
+        x: Stream[a]
+    ): Stream[b] = {
         flatMap(
             item -> {
                 let mapped = f(item);
@@ -84,7 +81,7 @@ pub mod Stream {
         )
     }
 
-    pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = {
+    pub def combine(x: Stream[a], y: Stream[a]): Stream[a] = {
         Stream(
             () -> match invoke(x) {
                 case Nil           => invoke(y)
@@ -93,12 +90,12 @@ pub mod Stream {
         )
     }
 
-    def invoke(x: Stream[a, ef]): StreamEntry[a, ef] \ ef = {
+    def invoke(x: Stream[a]): StreamEntry[a] = {
         let Stream(fn) = x;
         fn()
     }
 
-    pub def take(n: Int32, x: Stream[a, ef]): Stream[a, ef] = {
+    pub def take(n: Int32, x: Stream[a]): Stream[a] = {
         Stream(
             () ->
                 if (n <= 0)
@@ -111,7 +108,7 @@ pub mod Stream {
         )
     }
 
-    pub def takeWhile(f: a -> Bool \ ef0, x: Stream[a, ef1]): Stream[a, { ef0, ef1 }] = {
+    pub def takeWhile(f: a -> Bool, x: Stream[a]): Stream[a] = {
         Stream(
             () -> match invoke(x) {
                 case Nil           => Nil
@@ -120,16 +117,16 @@ pub mod Stream {
         )
     }
 
-    pub def first(x: Stream[a, ef1]): Option[a] \ ef1 = match invoke(x) {
+    pub def first(x: Stream[a]): Option[a] = match invoke(x) {
         case Nil        => None
         case Item(a, _) => Some(a)
     }
 
     pub def iterate(
         initial: a,
-        condition: a -> Bool \ { ef0, ef1 },
-        update: a -> a \ { ef0, ef1 }
-    ): Stream[a, { ef0, ef1 }] \ { ef0, ef1 } = {
+        condition: a -> Bool,
+        update: a -> a
+    ): Stream[a] = {
         if (condition(initial))
             Stream.empty()
         else

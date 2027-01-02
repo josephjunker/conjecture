@@ -7,11 +7,11 @@ pub mod AtomSource {
             case _ if index < 0.02 => Trivial1
             case _ if index < 0.04 => Trivial2
             case _ if index < 0.95 => Regular(
-                Random.randomInt64(),
+                Int64.abs(Random.randomInt64()),
                 randomSign(),
                 Simplify.No
             )
-            case _ => Edge(Random.randomInt64(), randomSign())
+            case _ => Edge(Int64.abs(Random.randomInt64()), randomSign())
         }
     }
 

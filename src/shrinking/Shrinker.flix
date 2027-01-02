@@ -7,6 +7,7 @@ pub mod Shrinker {
     use DrawAtom.{Sign, Simplify, Trivial1, Trivial2, Regular, Edge}
     use DrawAtom.Sign.{Positive, Negative}
     use DrawAtom.Simplify.{Yes, No}
+    use Debug.dprintln
 
     pub enum ShrinkResults[a](Counterexample[a], Int32)
 
@@ -16,13 +17,13 @@ pub mod Shrinker {
     ): ShrinkResults[a] = {
         let coarseShrunk = shrinkAtReductionLevel(
             ShrinkResults(initial, 0),
-            false,
+            useFineReductions = false,
             0,
             tryReproduce
         );
         shrinkAtReductionLevel(
             coarseShrunk,
-            true,
+            useFineReductions = true,
             0,
             tryReproduce
         )
@@ -30,7 +31,7 @@ pub mod Shrinker {
 
     pub def shrinkAtReductionLevel(
         initial: ShrinkResults[a],
-        useFineReductions: Bool,
+        level: {useFineReductions = Bool},
         count: Int32,
         tryReproduce: History -> Option[Counterexample[a]]
     ): ShrinkResults[a] = {
@@ -38,7 +39,7 @@ pub mod Shrinker {
         if (count > 10_000)
             initial
         else {
-            let shrunk = doShrinkingPass(initial, useFineReductions, tryReproduce);
+            let shrunk = doShrinkingPass(initial, level#useFineReductions, tryReproduce);
             let ShrinkResults(Counterexample(_, _, oldTrace), _) = initial;
             let ShrinkResults(Counterexample(_, _, newTrace), _) = shrunk;
             if (newTrace == oldTrace)
@@ -46,7 +47,7 @@ pub mod Shrinker {
             else
                 shrinkAtReductionLevel(
                     shrunk,
-                    useFineReductions,
+                    useFineReductions = level#useFineReductions,
                     count + 1,
                     tryReproduce
                 )
@@ -114,15 +115,19 @@ pub mod Shrinker {
         tryReproduce: History -> Option[Counterexample[a]]
     ): ShrinkResults[a] = {
         def recursive(currentResults: ShrinkResults[a], index: Int32): ShrinkResults[a] = {
+            dprintln("In doAtomShrinkingPass, index: ${index}");
             let ShrinkResults(Counterexample(_, _, trace), count) = currentResults;
-            if (index >= Trace.atomCount(trace))
+            if (index >= Trace.atomCount(trace)) {
+                dprintln("returning from doAtomShrinkingPass");
                 currentResults
-            else {
-                let maybeShrunk = getTargetAtomShrinks(trace, index, useFineReductions)
+            } else {
+                let maybeShrunkStream = getTargetAtomShrinks(trace, index, useFineReductions)
                     |> Stream.map(tryReproduce)
                     |> Stream.filter(option -> not Option.isEmpty(option))
-                    |> Stream.filterMap(x -> x)
-                    |> Stream.first;
+                    |> Stream.filterMap(x -> x);
+                dprintln("going to call first()");
+                let maybeShrunk = Stream.first(maybeShrunkStream);
+                dprintln("called first()");
                 match maybeShrunk {
                     case None => recursive(currentResults, index + 1)
                     case Some(counterexample) => {
@@ -138,28 +143,42 @@ pub mod Shrinker {
         trace: Trace,
         targetAtomIndex: Int32,
         useFineReductions: Bool
-    ): Stream[History, {}] = {
-        def replaceFocus(zipper: TraceZipper, atom: DrawAtom): Stream[TraceZipper, {}] =
-            match TraceZipper.replace(zipper, atom) {
+    ): Stream[History] = {
+        dprintln("In getTargetAtomShrinks");
+        def replaceFocus(zipper: TraceZipper, atom: DrawAtom): Stream[TraceZipper] = {
+            let result = match TraceZipper.replace(zipper, atom) {
                 case None            => Stream.empty()
                 case Some(newZipper) => Stream.of(newZipper)
             };
+            result
+        };
         let maybeZipper = TraceZipper.fromTrace(trace)
             |> TraceZipper.chaseToAtomIndex(targetAtomIndex);
         let shrunkZippers = match maybeZipper {
             case None => Stream.empty()
             case Some(zipper) => match TraceZipper.focus(zipper) {
                 case None => Stream.empty()
-                case Some(atom) =>
-                    shrinkAtom(atom, useFineReductions)
-                        |> Stream.flatMap(smallAtom -> replaceFocus(zipper, smallAtom))
+                case Some(atom) => {
+                    let atomShrunkStream = shrinkAtom(atom, useFineReductions);
+                    dprintln("about to flatMap");
+                    let result = Stream.flatMap(
+                        smallAtom -> replaceFocus(zipper, smallAtom),
+                        atomShrunkStream
+                    );
+                    dprintln("done with flatMap");
+                    result
+                }
             }
         };
-        shrunkZippers
-            |> Stream.map(zipper -> zipper |> TraceZipper.toTrace |> Trace.toHistory)
+        dprintln("got shrunkZippers, going to map them");
+        let result = shrunkZippers
+            |> Stream.map(zipper -> zipper |> TraceZipper.toTrace |> Trace.toHistory);
+        dprintln("returning from getTargetAtomShrinks");
+        result
     }
 
-    def shrinkAtom(atom: DrawAtom, useFineReductions: Bool): Stream[DrawAtom, {}] =
+    def shrinkAtom(atom: DrawAtom, useFineReductions: Bool): Stream[DrawAtom] =
+        dprintln("In shrinkAtom, with atom ${atom}");
         match atom {
             case Trivial1 => Stream.empty()
             case Trivial2 => Stream.of(Trivial1)
@@ -173,7 +192,8 @@ pub mod Shrinker {
         sign: Sign,
         simplify: Simplify,
         useFineReductions: Bool
-    ): Stream[DrawAtom, {}] = {
+    ): Stream[DrawAtom] = {
+        dprintln("In shrinkRegular");
         let trivials = Stream.fromList(Trivial1 :: Trivial2 :: Nil);
         let flags = simplifyFlags(magnitude, sign, simplify);
         let coarseReductionMagnitudes = coarseReductionSchedule()
@@ -182,18 +202,33 @@ pub mod Shrinker {
                     floatToInt(Int64.toFloat64(magnitude) / reductionRatio)
             );
         let coarseReduced = shrunkAtomsFromMagnitudes(coarseReductionMagnitudes, sign, simplify);
-        let fineReducedMagnitudes = if (useFineReductions)
-            fineReductionSchedule(magnitude)
-        else
-            Stream.empty();
+        dprintln("got coarseReduced");
+        let fineReducedMagnitudes = if (useFineReductions) {
+            dprintln("about to run fineReductionSchedule");
+            let result = fineReductionSchedule(magnitude);
+            dprintln("done running fineReductionSchedule");
+            result
+        } else {
+            dprintln("useFineReductions was off");
+            let intermediate = Stream.empty();
+            dprintln("made an empty stream");
+            intermediate
+        };
+        dprintln("about to compute fineReduced");
         let fineReduced = shrunkAtomsFromMagnitudes(fineReducedMagnitudes, sign, simplify);
+        dprintln("computed fineReduced");
 
-        fineReduced
-            |> Stream.combine(coarseReduced)
-            |> Stream.combine(Stream.combine(trivials, flags))
+        dprintln("going to combine streams inside shrinkRegular");
+        let result1 = fineReduced;
+        let result2 = Stream.combine(coarseReduced, result1);
+        let result3 = Stream.combine(flags, result2);
+        let result4 = Stream.combine(trivials, result3);
+        let result5 = result4;
+        dprintln("returning from shrinkRegular");
+        result5
     }
 
-    def shrinkEdge(initialMagnitude: Int64, sign: Sign): Stream[DrawAtom, {}] = {
+    def shrinkEdge(initialMagnitude: Int64, sign: Sign): Stream[DrawAtom] = {
         // Arbitrary choice of values. We want some sort of non-edge case
         // in general.
         let magnitudes = Stream.iterate(
@@ -217,7 +252,7 @@ pub mod Shrinker {
         Stream.combine(Stream.combine(trivials, atoms), flag)
     }
 
-    def coarseReductionSchedule(): Stream[Float64, {}] = {
+    def coarseReductionSchedule(): Stream[Float64] = {
         // This choice of values is relatively arbitrary
         Stream.fromList(
             List#{
@@ -239,7 +274,8 @@ pub mod Shrinker {
         )
     }
 
-    def fineReductionSchedule(magnitude: Int64): Stream[Int64, {}] = {
+    def fineReductionSchedule(magnitude: Int64): Stream[Int64] = {
+        dprintln("entering findReductionSchedule");
         let countingUp = Stream.iterate(
             0i64,
             i -> i < magnitude and i < 100i64,
@@ -250,25 +286,29 @@ pub mod Shrinker {
             newMagnitude -> magnitude - newMagnitude < 100i64,
             i -> i - 1i64
         );
+        dprintln("going to call combine in findReductionSchedule");
         Stream.combine(countingUp, countingDown)
     }
 
     def shrunkAtomsFromMagnitudes(
-        magnitudes: Stream[Int64, {}],
+        magnitudes: Stream[Int64],
         sign: Sign,
         simplify: Simplify
-    ): Stream[DrawAtom, {}] = {
-        magnitudes
+    ): Stream[DrawAtom] = {
+        dprintln("entering shrunkAtomsFromMagnitudes");
+        let result = magnitudes
             |> Stream.flatMap(
                 magnitude ->
                     Stream.combine(
                         simplifyFlags(magnitude, sign, simplify),
                         Stream.of(Regular(magnitude, sign, simplify))
                     )
-            )
+            );
+        dprintln("leaving shrunkAtomsFromMagnitudes");
+        result
     }
 
-    def simplifyFlags(magnitude: Int64, sign: Sign, simplify: Simplify): Stream[DrawAtom, {}] = {
+    def simplifyFlags(magnitude: Int64, sign: Sign, simplify: Simplify): Stream[DrawAtom] = {
         match (sign, simplify) {
             case (Positive, Yes) => Stream.empty()
             case (Negative, No) => Stream.fromList(
