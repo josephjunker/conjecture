@@ -189,8 +189,8 @@ pub mod Shrinker {
         let fineReduced = shrunkAtomsFromMagnitudes(fineReducedMagnitudes, sign, simplify);
 
         fineReduced
-            |> Stream.combine(coarseReduced)
-            |> Stream.combine(Stream.combine(trivials, flags))
+            |> Stream.concat(coarseReduced)
+            |> Stream.concat(Stream.concat(trivials, flags))
     }
 
     def shrinkEdge(initialMagnitude: Int64, sign: Sign): Stream[DrawAtom, {}] = {
@@ -204,7 +204,7 @@ pub mod Shrinker {
         let atoms = magnitudes
             |> Stream.flatMap(
                 magnitude ->
-                    Stream.combine(
+                    Stream.concat(
                         simplifyFlags(magnitude, Sign.Negative, Simplify.No),
                         Stream.of(Regular(magnitude, Sign.Negative, Simplify.No))
                     )
@@ -214,7 +214,7 @@ pub mod Shrinker {
             Stream.of(Edge(initialMagnitude, Sign.Positive))
         else
             Stream.empty();
-        Stream.combine(Stream.combine(trivials, atoms), flag)
+        Stream.concat(Stream.concat(trivials, atoms), flag)
     }
 
     def coarseReductionSchedule(): Stream[Float64, {}] = {
@@ -250,7 +250,7 @@ pub mod Shrinker {
             newMagnitude -> magnitude - newMagnitude < 100i64,
             i -> i - 1i64
         );
-        Stream.combine(countingUp, countingDown)
+        Stream.concat(countingUp, countingDown)
     }
 
     def shrunkAtomsFromMagnitudes(
@@ -261,7 +261,7 @@ pub mod Shrinker {
         magnitudes
             |> Stream.flatMap(
                 magnitude ->
-                    Stream.combine(
+                    Stream.concat(
                         simplifyFlags(magnitude, sign, simplify),
                         Stream.of(Regular(magnitude, sign, simplify))
                     )

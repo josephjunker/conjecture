@@ -5,7 +5,7 @@
 /// figured out how to properly do that yet.
 ///
 pub mod Stream {
-    use SemiGroup.combine
+    use Stream.concat
     use Stream.StreamEntry.Item
     use Stream.StreamEntry.Nil
     pub enum Stream[a: Type, ef: Eff](Unit -> StreamEntry[a, ef] \ ef)
@@ -16,7 +16,7 @@ pub mod Stream {
     }
 
     instance SemiGroup[Stream[a, ef]] {
-        pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = combine(x, y)
+        pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = concat(x, y)
     }
 
     instance Monoid[Stream[a, ef]] {
@@ -34,15 +34,20 @@ pub mod Stream {
     }
 
     pub def flatMap(
-        f: a -> Stream[b, { ef0, ef1, ef2 }] \ ef1,
-        x: Stream[a, ef2]
+        f: a -> Stream[b, { ef0, ef1, ef2 }] \ ef0,
+        x: Stream[a, { ef0, ef1, ef2 }]
     ): Stream[b, { ef0, ef1, ef2 }] \ { ef0, ef1, ef2 } = {
         match invoke(x) {
             case Nil => Stream(() -> Nil)
             case Item(a, next) => {
                 let first = f(a);
-                let rest = flatMap(f, next);
-                combine(first, rest)
+                let tail = Stream(
+                    () -> {
+                        let Stream(thunk) = flatMap(f, next);
+                        thunk()
+                    }
+                );
+                concat(first, tail)
             }
         }
     }
@@ -61,7 +66,7 @@ pub mod Stream {
             () -> match invoke(x) {
                 case Nil => Nil
                 case Item(a, next) => if (f(a))
-                    Item(a, next)
+                    Item(a, filter(f, next))
                 else
                     invoke(filter(f, next))
             }
@@ -70,7 +75,7 @@ pub mod Stream {
 
     pub def filterMap(
         f: a -> Option[b] \ ef0,
-        x: Stream[a, ef1]
+        x: Stream[a, { ef0, ef1 }]
     ): Stream[b, { ef0, ef1 }] \ { ef0, ef1 } = {
         flatMap(
             item -> {
@@ -84,11 +89,11 @@ pub mod Stream {
         )
     }
 
-    pub def combine(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = {
+    pub def concat(x: Stream[a, ef], y: Stream[a, ef]): Stream[a, ef] = {
         Stream(
             () -> match invoke(x) {
                 case Nil           => invoke(y)
-                case Item(a, next) => Item(a, combine(next, y))
+                case Item(a, next) => Item(a, concat(next, y))
             }
         )
     }
@@ -127,12 +132,12 @@ pub mod Stream {
 
     pub def iterate(
         initial: a,
-        condition: a -> Bool \ { ef0, ef1 },
+        continueWhile: a -> Bool \ { ef0, ef1 },
         update: a -> a \ { ef0, ef1 }
     ): Stream[a, { ef0, ef1 }] \ { ef0, ef1 } = {
-        if (condition(initial))
+        if (not continueWhile(initial))
             Stream.empty()
         else
-            Stream(() -> Item(initial, iterate(update(initial), condition, update)))
+            Stream(() -> Item(initial, iterate(update(initial), continueWhile, update)))
     }
 }

@@ -95,6 +95,16 @@ pub mod Replaying {
                     Recorder.push(Ref.get(recorder), TraceEntry.Down)
                 );
                 Ref.put(newRecorder, recorder);
+                match HistoryZipper.down() {
+                    // Impossible unless someone called descend manually
+                    case None => {
+                        let _ = InvalidGeneratorDetected.thro(
+                            "Failure: Looks like someone called z_do_not_use_descend"
+                        );
+                        ()
+                    }
+                    case Some(newZipper) => Ref.put(newZipper, historyZipper)
+                };
                 resume()
             }
         };

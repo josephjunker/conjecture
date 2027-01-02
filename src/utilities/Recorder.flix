@@ -32,6 +32,6 @@ pub mod Recorder {
 
     pub def toTree(recorder: Recorder[a]): RoseTree[List[a]] = {
         let Recorder(_, values, children) = recorder;
-        RoseTree(values, children)
+        RoseTree(values, List.reverse(children))
     }
 }

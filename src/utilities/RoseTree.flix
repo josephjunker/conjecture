@@ -147,8 +147,13 @@ pub mod RoseTree {
         RoseTree.kSubtreesList(children, tree :: acc, k)
     }
 
-    pub def subtrees(tree: RoseTree[a]): List[RoseTree[a]] =
-        RoseTree.kSubtreesTree(tree, Nil, x -> List.reverse(x))
+    pub def subtrees(tree: RoseTree[a]): List[RoseTree[a]] = {
+        let allSubtrees = RoseTree.kSubtreesTree(tree, Nil, x -> List.reverse(x));
+        match allSubtrees {
+            case Nil                     => Nil // impossible
+            case Cons(_, properSubtrees) => properSubtrees
+        }
+    }
 
     instance ToJson[RoseTree[a]] with ToJson[a] {
         pub def toJson(x: RoseTree[a]): Json = Slugs.roseTreeToJsonSlug(x)
